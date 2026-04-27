@@ -60,11 +60,7 @@ def windows_full_port_name(portname):
     # 9 are just referred to by COM1, COM2, etc. (wacky!)  See this post for
     # more info and where this code came from:
     # http://eli.thegreenplace.net/2009/07/31/listing-all-serial-ports-on-windows-with-python/
-    m = re.match(r"^COM(\d+)$", portname)
-    if m and int(m.group(1)) < 10:
-        return portname
-    else:
-        return "\\\\.\\{0}".format(portname)
+    pass
 
 
 @click.group(cls=AmypGroup, context_settings={"auto_envvar_prefix": "AMPY"})
@@ -103,12 +99,7 @@ def cli(port, baud, delay):
     ampy you can manipulate files on the board's internal filesystem and even run
     scripts.
     """
-    global _board
-    # On Windows fix the COM port path name for ports above 9 (see comment in
-    # windows_full_port_name function).
-    if platform.system() == "Windows":
-        port = windows_full_port_name(port)
-    _board = pyboard.Pyboard(port, baudrate=baud, rawdelay=delay)
+    pass
 
 
 @cli.command()
