@@ -55,42 +55,7 @@ class Files(object):
         """Retrieve the contents of the specified file and return its contents
         as a byte string.
         """
-        # Open the file and read it a few bytes at a time and print out the
-        # raw bytes.  Be careful not to overload the UART buffer so only write
-        # a few bytes at a time, and don't use print since it adds newlines and
-        # expects string data.
-        logger.debug("get %s", filename)
-        command = """
-            import sys
-            try:
-                import ubinascii
-            except ImportError:
-                import binascii as ubinascii
-            with open('{0}', 'rb') as infile:
-                while True:
-                    result = infile.read({1})
-                    if result == b'':
-                        break
-                    len = sys.stdout.write(ubinascii.hexlify(result))
-        """.format(
-            filename, BUFFER_SIZE
-        )
-        self._pyboard.enter_raw_repl()
-        try:
-            out = self._pyboard.exec_(textwrap.dedent(command))
-        except PyboardError as ex:
-            # Check if this is an OSError #2, i.e. file doesn't exist and
-            # rethrow it as something more descriptive.
-            try:
-                message = ex.args[2].decode("utf-8")
-                if message.find("OSError") != -1 and message.find("2") != -1:
-                    raise RuntimeError("No such file: {0}".format(filename))
-                else:
-                    raise ex
-            except UnicodeDecodeError:
-                raise ex
-        self._pyboard.exit_raw_repl()
-        return binascii.unhexlify(out)
+        pass
 
     def ls(self, directory="/", long_format=True, recursive=False):
         """List the contents of the specified directory (or root if none is
@@ -100,125 +65,13 @@ class Files(object):
         it appears the size of directories is not supported by MicroPython and
         will always return 0 (i.e. no recursive size computation).
         """
-
-        logger.debug("ls %s (long_format=%s, recursive=%s)", directory, long_format, recursive)
-        # Disabling for now, see https://github.com/adafruit/ampy/issues/55.
-        # # Make sure directory ends in a slash.
-        # if not directory.endswith("/"):
-        #     directory += "/"
-
-        # Make sure directory starts with slash, for consistency.
-        if not directory.startswith("/"):
-            directory = "/" + directory
-
-        command = """\
-                try:        
-                    import os
-                except ImportError:
-                    import uos as os\n"""
-
-        if recursive:
-            command += """\
-                def listdir(directory):
-                    result = set()
-
-                    def _listdir(dir_or_file):
-                        try:
-                            # if its a directory, then it should provide some children.
-                            children = os.listdir(dir_or_file)
-                        except OSError:                        
-                            # probably a file. run stat() to confirm.
-                            os.stat(dir_or_file)
-                            result.add(dir_or_file) 
-                        else:
-                            # probably a directory, add to result if empty.
-                            if children:
-                                # queue the children to be dealt with in next iteration.
-                                for child in children:
-                                    # create the full path.
-                                    if dir_or_file == '/':
-                                        next = dir_or_file + child
-                                    else:
-                                        next = dir_or_file + '/' + child
-                                    
-                                    _listdir(next)
-                            else:
-                                result.add(dir_or_file)                     
-
-                    _listdir(directory)
-                    return sorted(result)\n"""
-        else:
-            command += """\
-                def listdir(directory):
-                    if directory == '/':                
-                        return sorted([directory + f for f in os.listdir(directory)])
-                    else:
-                        return sorted([directory + '/' + f for f in os.listdir(directory)])\n"""
-
-        # Execute os.listdir() command on the board.
-        if long_format:
-            command += """
-                r = []
-                for f in listdir('{0}'):
-                    st = os.stat(f)
-                    if st[0] & 0x4000:
-                        r.append('{{0}} - <dir>'.format(f))
-                    else:
-                        r.append('{{0}} - {{1}} bytes'.format(f, st[6]))
-                print(r)
-            """.format(
-                directory
-            )
-        else:
-            command += """
-                print(listdir('{0}'))
-            """.format(
-                directory
-            )
-        self._pyboard.enter_raw_repl()
-        try:
-            out = self._pyboard.exec_(textwrap.dedent(command))
-        except PyboardError as ex:
-            # Check if this is an OSError #2, i.e. directory doesn't exist and
-            # rethrow it as something more descriptive.
-            message = ex.args[2].decode("utf-8")
-            if message.find("OSError") != -1 and message.find("2") != 1:
-                raise RuntimeError("No such directory: {0}".format(directory))
-            else:
-                raise ex
-        self._pyboard.exit_raw_repl()
-        # Parse the result list and return it.
-        return ast.literal_eval(out.decode("utf-8"))
+        pass
 
     def mkdir(self, directory, exists_okay=False):
         """Create the specified directory.  Note this cannot create a recursive
         hierarchy of directories, instead each one should be created separately.
         """
-        logger.debug("mkdir %s", directory)
-        # Execute os.mkdir command on the board.
-        command = """
-            try:
-                import os
-            except ImportError:
-                import uos as os
-            os.mkdir('{0}')
-        """.format(
-            directory
-        )
-        self._pyboard.enter_raw_repl()
-        try:
-            out = self._pyboard.exec_(textwrap.dedent(command))
-        except PyboardError as ex:
-            # Check if this is an OSError #17, i.e. directory already exists.
-            message = ex.args[2].decode("utf-8")
-            if message.find("OSError") != -1 and message.find("17") != -1:
-                if not exists_okay:
-                    raise DirectoryExistsError(
-                        "Directory already exists: {0}".format(directory)
-                    )
-            else:
-                raise ex
-        self._pyboard.exit_raw_repl()
+        pass
 
     def put(self, filename, data, progress_callback=None):
         """Create or update the specified file with the provided data.
@@ -226,127 +79,19 @@ class Files(object):
         progress_callback, if provided, is called with (bytes_written, total_bytes)
         after each chunk is written.
         """
-        logger.debug("put %s (%d bytes)", filename, len(data))
-        # Open the file for writing on the board and write chunks of data.
-        self._pyboard.enter_raw_repl()
-        self._pyboard.exec_("f = open('{0}', 'wb')".format(filename))
-        size = len(data)
-        # Loop through and write a buffer size chunk of data at a time.
-        for i in range(0, size, BUFFER_SIZE):
-            chunk_size = min(BUFFER_SIZE, size - i)
-            chunk = repr(data[i : i + chunk_size])
-            # Make sure to send explicit byte strings (handles python 2 compatibility).
-            if not chunk.startswith("b"):
-                chunk = "b" + chunk
-            self._pyboard.exec_("f.write({0})".format(chunk))
-            if progress_callback:
-                progress_callback(min(i + BUFFER_SIZE, size), size)
-        self._pyboard.exec_("f.close()")
-        self._pyboard.exit_raw_repl()
+        pass
 
     def mv(self, src, dest):
         """Rename/move a file or directory on the board."""
-        logger.debug("mv %s -> %s", src, dest)
-        command = """
-            try:
-                import os
-            except ImportError:
-                import uos as os
-            os.rename('{0}', '{1}')
-        """.format(
-            src, dest
-        )
-        self._pyboard.enter_raw_repl()
-        try:
-            out = self._pyboard.exec_(textwrap.dedent(command))
-        except PyboardError as ex:
-            message = ex.args[2].decode("utf-8")
-            if "OSError" in message:
-                errno_match = re.search(r"OSError:.*?(\d+)", message)
-                errno_val = int(errno_match.group(1)) if errno_match else None
-                if errno_val == 2:  # ENOENT
-                    raise RuntimeError("No such file/directory: {0}".format(src))
-            raise ex
-        self._pyboard.exit_raw_repl()
+        pass
 
     def rm(self, filename):
         """Remove the specified file or directory."""
-        logger.debug("rm %s", filename)
-        command = """
-            try:
-                import os
-            except ImportError:
-                import uos as os
-            os.remove('{0}')
-        """.format(
-            filename
-        )
-        self._pyboard.enter_raw_repl()
-        try:
-            out = self._pyboard.exec_(textwrap.dedent(command))
-        except PyboardError as ex:
-            message = ex.args[2].decode("utf-8")
-            if "OSError" in message:
-                # Extract errno number — MicroPython formats as either
-                # "OSError: 2" or "OSError: [Errno 2] ENOENT"
-                errno_match = re.search(r"OSError:.*?(\d+)", message)
-                errno_val = int(errno_match.group(1)) if errno_match else None
-                if errno_val == 2:  # ENOENT
-                    raise RuntimeError("No such file/directory: {0}".format(filename))
-                elif errno_val == 21:  # EISDIR
-                    raise RuntimeError(
-                        "Is a directory (use rmdir to remove): {0}".format(filename)
-                    )
-                elif errno_val == 39:  # ENOTEMPTY
-                    raise RuntimeError("Directory is not empty: {0}".format(filename))
-            raise ex
-        self._pyboard.exit_raw_repl()
+        pass
 
     def rmdir(self, directory, missing_okay=False):
         """Forcefully remove the specified directory and all its children."""
-        logger.debug("rmdir %s", directory)
-        # Build a script to walk an entire directory structure and delete every
-        # file and subfolder.  This is tricky because MicroPython has no os.walk
-        # or similar function to walk folders, so this code does it manually
-        # with recursion and changing directories.  For each directory it lists
-        # the files and deletes everything it can, i.e. all the files.  Then
-        # it lists the files again and assumes they are directories (since they
-        # couldn't be deleted in the first pass) and recursively clears those
-        # subdirectories.  Finally when finished clearing all the children the
-        # parent directory is deleted.
-        command = """
-            try:
-                import os
-            except ImportError:
-                import uos as os
-            def rmdir(directory):
-                os.chdir(directory)
-                for f in os.listdir():
-                    try:
-                        os.remove(f)
-                    except OSError:
-                        pass
-                for f in os.listdir():
-                    rmdir(f)
-                os.chdir('..')
-                os.rmdir(directory)
-            rmdir('{0}')
-        """.format(
-            directory
-        )
-        self._pyboard.enter_raw_repl()
-        try:
-            out = self._pyboard.exec_(textwrap.dedent(command))
-        except PyboardError as ex:
-            message = ex.args[2].decode("utf-8")
-            # Check if this is an OSError #2, i.e. directory doesn't exist
-            # and rethrow it as something more descriptive.
-            if message.find("OSError") != -1 and message.find("2") != 1:
-                if not missing_okay:
-                    raise RuntimeError("No such directory: {0}".format(directory))
-            else:
-                raise ex
-        self._pyboard.exit_raw_repl()
+        pass
 
     def run(self, filename, wait_output=True, stream_output=True):
         """Run the provided script and return its output.  If wait_output is True
@@ -355,18 +100,4 @@ class Files(object):
         If stream_output is True(default) then return None and print outputs to
         stdout without buffering.
         """
-        logger.debug("run %s (wait_output=%s, stream_output=%s)", filename, wait_output, stream_output)
-        self._pyboard.enter_raw_repl()
-        out = None
-        if stream_output:
-            self._pyboard.execfile(filename, stream_output=True)
-        elif wait_output:
-            # Run the file and wait for output to return.
-            out = self._pyboard.execfile(filename)
-        else:
-            # Read the file and run it using lower level pyboard functions that
-            # won't wait for it to finish or return output.
-            with open(filename, "rb") as infile:
-                self._pyboard.exec_raw_no_follow(infile.read())
-        self._pyboard.exit_raw_repl()
-        return out
+        pass

@@ -51,20 +51,7 @@ class AmypGroup(click.Group):
     """
 
     def invoke(self, ctx):
-        try:
-            return super().invoke(ctx)
-        except files.DirectoryExistsError as e:
-            click.echo("Error: {}".format(e), err=True)
-            raise SystemExit(1)
-        except RuntimeError as e:
-            click.echo("Error: {}".format(e), err=True)
-            raise SystemExit(1)
-        finally:
-            if _board is not None:
-                try:
-                    _board.close()
-                except Exception:
-                    pass
+        pass
 
 
 def windows_full_port_name(portname):
@@ -156,23 +143,7 @@ def get(remote_files, output):
 
       ampy --port /board/serial/port get boot.py main.py --output ./local_dir/
     """
-    board_files = files.Files(_board)
-    if len(remote_files) > 1:
-        if output is None or not pathlib.Path(output).is_dir():
-            raise click.UsageError(
-                "A local directory (--output) must be provided when downloading multiple files."
-            )
-        dest_dir = pathlib.Path(output)
-        for remote_file in remote_files:
-            contents = board_files.get(remote_file)
-            dest = dest_dir / pathlib.PurePosixPath(remote_file).name
-            dest.write_bytes(contents)
-    else:
-        contents = board_files.get(remote_files[0])
-        if output is None:
-            print(contents.decode("utf-8"))
-        else:
-            pathlib.Path(output).write_bytes(contents)
+    pass
 
 
 @cli.command()
@@ -203,16 +174,7 @@ def mkdir(directory, exists_okay, make_parents):
 
       ampy --port /board/serial/port mkdir --make-parents /code/for/ampy
     """
-    # Run the mkdir command.
-    board_files = files.Files(_board)
-    if make_parents:
-        if directory[0] != '/':
-            directory = "/" + directory
-        dirpath = ""
-        for dir in directory.split("/")[1:-1]:
-            dirpath += "/" + dir
-            board_files.mkdir(dirpath, exists_okay=True)
-    board_files.mkdir(directory, exists_okay=exists_okay)
+    pass
 
 
 @cli.command()
@@ -248,10 +210,7 @@ def ls(directory, long_format, recursive):
 
       ampy --port /board/serial/port ls -l /foo/bar
     """
-    # List each file/directory on a separate line.
-    board_files = files.Files(_board)
-    for f in board_files.ls(directory, long_format=long_format, recursive=recursive):
-        print(f)
+    pass
 
 
 @cli.command()
@@ -271,8 +230,7 @@ def mv(remote_src, remote_dest):
 
       ampy --port /board/serial/port mv main.py /lib/main.py
     """
-    board_files = files.Files(_board)
-    board_files.mv(remote_src, remote_dest)
+    pass
 
 
 @cli.command()
@@ -315,74 +273,7 @@ def put(local, remote, no_progress):
 
       ampy --port /board/serial/port put adafruit_library /lib/adafruit_library
     """
-    # Use the local filename if no remote filename is provided.
-    if remote is None:
-        remote = os.path.basename(os.path.abspath(local))
-    # Check if path is a folder and do recursive copy of everything inside it.
-    # Otherwise it's a file and should simply be copied over.
-    # Directories and files to skip during recursive put.
-    _HIDDEN_EXCLUDES = {
-        ".git", ".hg", ".svn",           # VCS
-        "__pycache__", ".mypy_cache",    # Python caches
-        ".DS_Store", "Thumbs.db",        # OS metadata
-        "node_modules",                  # JS
-        ".venv", "venv", ".env",         # Virtual envs
-    }
-
-    if os.path.isdir(local):
-        # Directory copy, create the directory and walk all children to copy
-        # over the files.
-        board_files = files.Files(_board)
-        for parent, child_dirs, child_files in os.walk(local, followlinks=True):
-            # Prune excluded directories in-place so os.walk won't descend into them.
-            child_dirs[:] = [
-                d for d in child_dirs
-                if d not in _HIDDEN_EXCLUDES and not d.startswith(".")
-            ]
-            # Create board filesystem absolute path to parent directory.
-            remote_parent = posixpath.normpath(
-                posixpath.join(remote, os.path.relpath(parent, local))
-            )
-            try:
-                # Create remote parent directory.
-                board_files.mkdir(remote_parent)
-            except files.DirectoryExistsError:
-                # Ignore errors for directories that already exist.
-                pass
-            # Loop through all the files and put them on the board too,
-            # skipping hidden and OS-metadata files.
-            for filename in child_files:
-                if filename in _HIDDEN_EXCLUDES or filename.startswith("."):
-                    continue
-                local_path = os.path.join(parent, filename)
-                remote_filename = posixpath.join(remote_parent, filename)
-                with open(local_path, "rb") as infile:
-                    data = infile.read()
-                if no_progress:
-                    board_files.put(remote_filename, data)
-                else:
-                    label = remote_filename
-                    with click.progressbar(
-                        length=len(data), label=label, width=0
-                    ) as bar:
-                        def _cb(written, total, bar=bar, prev=[0]):
-                            bar.update(written - prev[0])
-                            prev[0] = written
-                        board_files.put(remote_filename, data, progress_callback=_cb)
-
-    else:
-        # File copy, open the file and copy its contents to the board.
-        with open(local, "rb") as infile:
-            data = infile.read()
-        board_files = files.Files(_board)
-        if no_progress:
-            board_files.put(remote, data)
-        else:
-            with click.progressbar(length=len(data), label=remote, width=0) as bar:
-                def _cb(written, total, bar=bar, prev=[0]):
-                    bar.update(written - prev[0])
-                    prev[0] = written
-                board_files.put(remote, data, progress_callback=_cb)
+    pass
 
 
 @cli.command()
@@ -403,9 +294,7 @@ def rm(remote_files):
 
       ampy --port /board/serial/port rm main.py boot.py
     """
-    board_files = files.Files(_board)
-    for remote_file in remote_files:
-        board_files.rm(remote_file)
+    pass
 
 
 @cli.command()
@@ -425,9 +314,7 @@ def rmdir(remote_folder, missing_okay):
 
       ampy --port /board/serial/port rmdir adafruit_library
     """
-    # Delete the provided file/directory on the board.
-    board_files = files.Files(_board)
-    board_files.rmdir(remote_folder, missing_okay=missing_okay)
+    pass
 
 
 @cli.command()
@@ -457,17 +344,7 @@ def run(local_file, no_output):
 
       ampy --port /board/serial/port run --no-output test.py
     """
-    # Run the provided file and print its output.
-    board_files = files.Files(_board)
-    try:
-        output = board_files.run(local_file, not no_output, not no_output)
-        if output is not None:
-            print(output.decode("utf-8"), end="")
-    except IOError:
-        click.echo(
-            "Failed to find or read input file: {0}".format(local_file), err=True
-        )
-        raise SystemExit(1)
+    pass
 
 
 @cli.command()
@@ -501,43 +378,7 @@ def reset(mode):
 
       ampy --port /board/serial/port reset
     """
-    _board.enter_raw_repl()
-    if mode == "SOFT":
-        _board.exit_raw_repl()
-        return
-
-    _board.exec_(
-        """if 1:
-        def on_next_reset(x):
-            try:
-                import microcontroller
-            except:
-                if x == 'NORMAL': return ''
-                return 'Reset mode only supported on CircuitPython'
-            try:
-                microcontroller.on_next_reset(getattr(microcontroller.RunMode, x))
-            except ValueError as e:
-                return str(e)
-            return ''
-        def reset():
-            try:
-                import microcontroller
-            except:
-                import machine as microcontroller
-            microcontroller.reset()
-    """
-    )
-    r = _board.eval("on_next_reset({})".format(repr(mode)))
-    if r:
-        click.echo(r.decode("utf-8"), err=True)
-        raise SystemExit(1)
-
-    try:
-        _board.exec_raw_no_follow("reset()")
-    except serial.serialutil.SerialException as e:
-        # An error is expected to occur, as the board should disconnect from
-        # serial when restarted via microcontroller.reset()
-        pass
+    pass
 
 
 if __name__ == "__main__":

@@ -271,39 +271,23 @@ class Pyboard:
         return self.follow(timeout, data_consumer)
 
     def eval(self, expression):
-        ret = self.exec_('print({})'.format(expression))
-        ret = ret.strip()
-        return ret
+        pass
 
     def exec_(self, command, stream_output=False):
-        data_consumer = None
-        if stream_output:
-            data_consumer = stdout_write_bytes
-        ret, ret_err = self.exec_raw(command, data_consumer=data_consumer)
-        if ret_err:
-            raise PyboardError('exception', ret, ret_err)
-        return ret
+        pass
 
     def execfile(self, filename, stream_output=False):
-        with open(filename, 'rb') as f:
-            pyfile = f.read()
-        return self.exec_(pyfile, stream_output=stream_output)
+        pass
 
     def get_time(self):
-        t = str(self.eval('pyb.RTC().datetime()'), encoding='utf8')[1:-1].split(', ')
-        return int(t[4]) * 3600 + int(t[5]) * 60 + int(t[6])
+        pass
 
 # in Python2 exec is a keyword so one must use "exec_"
 # but for Python3 we want to provide the nicer version "exec"
 setattr(Pyboard, "exec", Pyboard.exec_)
 
 def execfile(filename, device='/dev/ttyACM0', baudrate=115200, user='micro', password='python'):
-    pyb = Pyboard(device, baudrate, user, password)
-    pyb.enter_raw_repl()
-    output = pyb.execfile(filename)
-    stdout_write_bytes(output)
-    pyb.exit_raw_repl()
-    pyb.close()
+    pass
 
 def main():
     import argparse
